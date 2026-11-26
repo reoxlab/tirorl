@@ -148,46 +148,108 @@ function formatDelta(val: number, unit: string): string {
   return `Δ ${sign}${formatNumber(rounded)} ${unit}`;
 }
 
-function buildWhyExplanation(a: Params, b: Params, rA: ShotResult, rB: ShotResult): string {
+export function buildWhyExplanation(
+  a: Params,
+  b: Params,
+  rA: ShotResult,
+  rB: ShotResult,
+): string {
+  const sameG = Math.abs(a.g - b.g) <= 0.01;
+  const sameV0 = Math.abs(a.v0 - b.v0) <= 0.01;
+  const sameH0 = Math.abs(a.h0 - b.h0) <= 0.01;
+  const sameAngle = Math.abs(a.angleDeg - b.angleDeg) <= 0.01;
+
+  if (sameG && sameV0 && sameH0 && sameAngle) {
+    return 'Ambos lanzamientos tienen parámetros idénticos, por lo que sus trayectorias coinciden punto a punto.';
+  }
+
   const reasons: string[] = [];
-  if (Math.abs(a.g - b.g) > 0.01) {
+
+  if (!sameG) {
     const lowerG = a.g < b.g ? 'A' : 'B';
     reasons.push(
       `El tiro ${lowerG} experimenta menor gravedad (${formatNumber(Math.min(a.g, b.g))} m/s²), por lo que cae más despacio y permanece más tiempo en el aire.`,
     );
   }
-  if (Math.abs(a.v0 - b.v0) > 0.01) {
+  if (!sameV0) {
     const faster = a.v0 > b.v0 ? 'A' : 'B';
     reasons.push(
       `El tiro ${faster} sale con mayor rapidez inicial (${formatNumber(Math.max(a.v0, b.v0))} m/s), lo que aporta más energía cinética desde el lanzamiento.`,
     );
   }
-  if (Math.abs(a.h0 - b.h0) > 0.01) {
+  if (!sameH0) {
     const higher = a.h0 > b.h0 ? 'A' : 'B';
     reasons.push(
       `El tiro ${higher} parte desde mayor altura (${formatNumber(Math.max(a.h0, b.h0))} m), ganando tiempo extra de caída y mayor velocidad de impacto.`,
     );
   }
-  if (Math.abs(a.angleDeg - b.angleDeg) > 0.01) {
-    if (
-      Math.abs(a.v0 - b.v0) < 0.01 &&
-      Math.abs(a.h0 - b.h0) < 0.01 &&
-      Math.abs(a.g - b.g) < 0.01 &&
-      Math.abs(a.angleDeg + b.angleDeg - 90) < 0.5 &&
-      a.h0 === 0
-    ) {
+
+  // Comparación de altura máxima basada en vy0 = v0·sin(θ), no en el ángulo aislado
+  const heightDiff = Math.abs(rA.maxHeight - rB.maxHeight);
+  const vyDiff = Math.abs(rA.vy0 - rB.vy0);
+
+  if (heightDiff > 0.05) {
+    if (vyDiff > 0.01) {
+      const higherVy = rA.vy0 > rB.vy0 ? 'A' : 'B';
+      const higherH = rA.maxHeight > rB.maxHeight ? 'A' : 'B';
+      const hiVy = Math.max(rA.vy0, rB.vy0);
+      const loVy = Math.min(rA.vy0, rB.vy0);
+      if (higherVy === higherH) {
+        reasons.push(
+          `El tiro ${higherVy} tiene mayor componente vertical inicial (vᵧ₀ = ${formatNumber(hiVy)} frente a ${formatNumber(loVy)} m/s), por lo que sube más alto.`,
+        );
+      } else {
+        reasons.push(
+          `Aunque el tiro ${higherVy} sale con mayor vᵧ₀ (${formatNumber(hiVy)} frente a ${formatNumber(loVy)} m/s), el tiro ${higherH} alcanza mayor altura máxima por su altura inicial o menor gravedad.`,
+        );
+      }
+    }
+  } else if (!sameAngle) {
+    reasons.push(
+      `Aunque los ángulos difieren (${a.angleDeg}° vs ${b.angleDeg}°), ambos llegan prácticamente a la misma altura máxima (${formatNumber(rA.maxHeight)} m frente a ${formatNumber(rB.maxHeight)} m).`,
+    );
+  }
+
+  // Comparación de alcance horizontal (R = vx·T y cercanía a 45° con h0 = 0)
+  const isComplementary =
+    !sameAngle &&
+    sameV0 &&
+    sameH0 &&
+    sameG &&
+    a.h0 === 0 &&
+    Math.abs(a.angleDeg + b.angleDeg - 90) < 0.5;
+
+  if (isComplementary) {
+    reasons.push(
+      `Los ángulos ${a.angleDeg}° y ${b.angleDeg}° son complementarios (suman 90°): desde el suelo (h₀ = 0 m) producen el mismo alcance (R = vₓ·T), ya que el menor vₓ de un tiro se compensa con su mayor tiempo de vuelo.`,
+    );
+  } else if (Math.abs(rA.range - rB.range) > 0.05) {
+    const farther = rA.range > rB.range ? 'A' : 'B';
+    const fRes = farther === 'A' ? rA : rB;
+    const oRes = farther === 'A' ? rB : rA;
+
+    if (!sameAngle && sameV0 && sameH0 && sameG && a.h0 === 0) {
+      const distA = Math.abs(a.angleDeg - 45);
+      const distB = Math.abs(b.angleDeg - 45);
+      const fartherAng = farther === 'A' ? a.angleDeg : b.angleDeg;
+      if ((farther === 'A' && distA < distB) || (farther === 'B' && distB < distA)) {
+        reasons.push(
+          `Con h₀ = 0 m, el tiro ${farther} (${fartherAng}°) está más cerca de 45°, optimizando el producto R = vₓ·T y logrando mayor alcance.`,
+        );
+      } else {
+        reasons.push(
+          `En alcance horizontal (R = vₓ·T), el tiro ${farther} llega más lejos (${formatNumber(fRes.vx)} m/s × ${formatNumber(fRes.flightTime)} s frente a ${formatNumber(oRes.vx)} m/s × ${formatNumber(oRes.flightTime)} s).`,
+        );
+      }
+    } else {
       reasons.push(
-        `Los ángulos ${a.angleDeg}° y ${b.angleDeg}° son complementarios (suman 90°): desde el suelo producen el mismo alcance, aunque el ángulo mayor alcanza más altura y tarda más en caer.`,
-      );
-    } else if (Math.abs(rA.maxHeight - rB.maxHeight) > 0.05) {
-      const steeper = a.angleDeg > b.angleDeg ? 'A' : 'B';
-      reasons.push(
-        `El ángulo mayor del tiro ${steeper} (${Math.max(a.angleDeg, b.angleDeg)}°) convierte más rapidez inicial en componente vertical (vᵧ₀), elevando la trayectoria.`,
+        `En alcance horizontal (R = vₓ·T), el tiro ${farther} llega más lejos (${formatNumber(fRes.vx)} m/s × ${formatNumber(fRes.flightTime)} s frente a ${formatNumber(oRes.vx)} m/s × ${formatNumber(oRes.flightTime)} s).`,
       );
     }
   }
+
   if (reasons.length === 0) {
-    return 'Ambos lanzamientos tienen parámetros idénticos, por lo que sus trayectorias coinciden punto a punto.';
+    return 'Las diferencias entre los parámetros son mínimas, por lo que ambas trayectorias resultan casi coincidentes.';
   }
   return reasons.join(' ');
 }
@@ -247,16 +309,22 @@ export function mountTiroUi(options: MountUiOptions): UiHandle {
 
   const tabA = el('button', 'shot-tab');
   tabA.type = 'button';
+  tabA.id = 'tab-shot-a';
   tabA.dataset.shot = 'a';
   tabA.setAttribute('role', 'tab');
   tabA.setAttribute('aria-selected', 'true');
+  tabA.setAttribute('aria-controls', 'shot-params-panel');
+  tabA.tabIndex = 0;
   tabA.append(el('span', 'dot'), document.createTextNode('Tiro A'));
 
   const tabB = el('button', 'shot-tab');
   tabB.type = 'button';
+  tabB.id = 'tab-shot-b';
   tabB.dataset.shot = 'b';
   tabB.setAttribute('role', 'tab');
   tabB.setAttribute('aria-selected', 'false');
+  tabB.setAttribute('aria-controls', 'shot-params-panel');
+  tabB.tabIndex = -1;
   tabB.append(el('span', 'dot'), document.createTextNode('Tiro B'));
 
   shotTabs.append(tabA, tabB);
@@ -299,6 +367,8 @@ export function mountTiroUi(options: MountUiOptions): UiHandle {
     const numInput = el('input', 'number-input');
     numInput.type = 'number';
     numInput.id = `${cfg.id}-num`;
+    numInput.min = String(cfg.min);
+    numInput.max = String(cfg.max);
     numInput.step = String(cfg.step);
     numInput.setAttribute('aria-label', `${cfg.label} (${cfg.unit})`);
 
@@ -412,7 +482,12 @@ export function mountTiroUi(options: MountUiOptions): UiHandle {
   });
   gravitySection.append(gravityGrid, gField.root);
 
-  controlsPanel.append(v0Field.root, angleField.root, h0Field.root, gravitySection);
+  const shotParamsPanel = el('div', 'shot-params-panel');
+  shotParamsPanel.id = 'shot-params-panel';
+  shotParamsPanel.setAttribute('role', 'tabpanel');
+  shotParamsPanel.setAttribute('aria-labelledby', 'tab-shot-a');
+  shotParamsPanel.append(v0Field.root, angleField.root, h0Field.root, gravitySection);
+  controlsPanel.append(shotParamsPanel);
 
   // Presets section
   const presetsSection = el('div');
@@ -794,6 +869,12 @@ export function mountTiroUi(options: MountUiOptions): UiHandle {
     controlsPanel.dataset.activeShot = activeShot;
     tabA.setAttribute('aria-selected', String(activeShot === 'a'));
     tabB.setAttribute('aria-selected', String(activeShot === 'b'));
+    tabA.tabIndex = activeShot === 'a' ? 0 : -1;
+    tabB.tabIndex = activeShot === 'b' ? 0 : -1;
+    shotParamsPanel.setAttribute(
+      'aria-labelledby',
+      activeShot === 'a' ? 'tab-shot-a' : 'tab-shot-b',
+    );
     shotTabs.hidden = !compareMode;
 
     v0Field.ctrl.setValue(p.v0);
@@ -887,6 +968,7 @@ export function mountTiroUi(options: MountUiOptions): UiHandle {
       valA: number | null;
       valB: number | null;
       subA?: string;
+      subCompare?: string;
     }[] = [
       {
         title: 'Alcance (R)',
@@ -894,6 +976,10 @@ export function mountTiroUi(options: MountUiOptions): UiHandle {
         valA: solvedA ? solvedA.range : null,
         valB: solvedB ? solvedB.range : null,
         subA: solvedA ? `vₓ constante: ${formatNumber(solvedA.vx)} m/s` : undefined,
+        subCompare:
+          solvedA || solvedB
+            ? `vₓ constante: A ${solvedA ? formatNumber(solvedA.vx) : '—'} · B ${solvedB ? formatNumber(solvedB.vx) : '—'} m/s`
+            : undefined,
       },
       {
         title: 'Altura máxima (H)',
@@ -901,6 +987,10 @@ export function mountTiroUi(options: MountUiOptions): UiHandle {
         valA: solvedA ? solvedA.maxHeight : null,
         valB: solvedB ? solvedB.maxHeight : null,
         subA: solvedA ? `Ápice en t = ${formatNumber(solvedA.tApex)} s` : undefined,
+        subCompare:
+          solvedA || solvedB
+            ? `Ápice en t: A ${solvedA ? formatNumber(solvedA.tApex) : '—'} · B ${solvedB ? formatNumber(solvedB.tApex) : '—'} s`
+            : undefined,
       },
       {
         title: 'Tiempo de vuelo (T)',
@@ -908,6 +998,10 @@ export function mountTiroUi(options: MountUiOptions): UiHandle {
         valA: solvedA ? solvedA.flightTime : null,
         valB: solvedB ? solvedB.flightTime : null,
         subA: solvedA ? `vᵧ₀ inicial: ${formatNumber(solvedA.vy0)} m/s` : undefined,
+        subCompare:
+          solvedA || solvedB
+            ? `vᵧ₀ inicial: A ${solvedA ? formatNumber(solvedA.vy0) : '—'} · B ${solvedB ? formatNumber(solvedB.vy0) : '—'} m/s`
+            : undefined,
       },
       {
         title: 'Velocidad de impacto',
@@ -915,6 +1009,10 @@ export function mountTiroUi(options: MountUiOptions): UiHandle {
         valA: solvedA ? solvedA.vImpact : null,
         valB: solvedB ? solvedB.vImpact : null,
         subA: solvedA ? `vᵧ final: ${formatNumber(solvedA.vyImpact)} m/s` : undefined,
+        subCompare:
+          solvedA || solvedB
+            ? `vᵧ final: A ${solvedA ? formatNumber(solvedA.vyImpact) : '—'} · B ${solvedB ? formatNumber(solvedB.vyImpact) : '—'} m/s`
+            : undefined,
       },
     ];
 
@@ -948,6 +1046,9 @@ export function mountTiroUi(options: MountUiOptions): UiHandle {
           cmpWrap.append(el('span', 'delta-badge', formatDelta(c.valA - c.valB, c.unit)));
         }
         card.append(cmpWrap);
+        if (c.subCompare) {
+          card.append(el('div', 'kpi-sub kpi-sub-compare', c.subCompare));
+        }
       } else {
         const mainVal = el('div', 'kpi-single-val');
         mainVal.append(
@@ -1161,6 +1262,7 @@ export function mountTiroUi(options: MountUiOptions): UiHandle {
       const tr = el('tr');
       const thT = el('th', undefined, formatNumber(s.t));
       thT.scope = 'row';
+      thT.dataset.label = 't (s)';
       const tdX = el('td', undefined, formatNumber(s.x));
       tdX.dataset.label = 'x (m)';
       const tdY = el('td', undefined, formatNumber(s.y));
@@ -1347,16 +1449,29 @@ export function mountTiroUi(options: MountUiOptions): UiHandle {
     track('tirorl-compare-toggle', { enabled: compareMode });
   });
 
-  tabA.addEventListener('click', () => {
-    activeShot = 'a';
+  const selectShotTab = (shot: 'a' | 'b', focusTab = false): void => {
+    activeShot = shot;
     syncInputsFromActiveShot();
     updateAll();
-  });
+    if (focusTab) {
+      (shot === 'a' ? tabA : tabB).focus();
+    }
+  };
 
-  tabB.addEventListener('click', () => {
-    activeShot = 'b';
-    syncInputsFromActiveShot();
-    updateAll();
+  tabA.addEventListener('click', () => selectShotTab('a'));
+  tabB.addEventListener('click', () => selectShotTab('b'));
+
+  shotTabs.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      selectShotTab(activeShot === 'a' ? 'b' : 'a', true);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      selectShotTab('a', true);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      selectShotTab('b', true);
+    }
   });
 
   playBtn.addEventListener('click', () => {

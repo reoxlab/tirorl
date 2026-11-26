@@ -163,4 +163,55 @@ function assertApprox(
   assert(tie.deltaRange === 0 && tie.rangeText.includes('mismo alcance'), 'compareShots debe detectar empate');
 }
 
+// 9. Modo 20 filas (step = T / 19 → 20 filas exactas, última con t = T y y = 0)
+{
+  const cases: Params[] = [
+    { v0: 20, angleDeg: 45, h0: 0, g: 9.81 },
+    { v0: 20, angleDeg: 45, h0: 0, g: 1.62 },
+    { v0: 20, angleDeg: 0, h0: 50, g: 9.81 },
+  ];
+  for (const p of cases) {
+    const r = solveShot(p);
+    const samples = sampleTrajectory(p, r, r.flightTime / 19);
+    assert(samples.length === 20, `Modo 20 filas debe generar exactamente 20 filas, obtenido ${samples.length}`);
+    assert(samples[0].t === 0 && samples[0].y === p.h0, 'Modo 20 filas debe iniciar en t=0, y=h0');
+    const last = samples[samples.length - 1];
+    assert(last.t === r.flightTime && last.y === 0 && last.x === r.range, 'Modo 20 filas debe cerrar en t=T, x=R, y=0');
+  }
+}
+
+// 10. Ángulos complementarios 30°/60° con h0 = 0 (mismo R; H_60 = 3·H_30)
+{
+  const r30 = solveShot({ v0: 20, angleDeg: 30, h0: 0, g: 9.81 });
+  const r60 = solveShot({ v0: 20, angleDeg: 60, h0: 0, g: 9.81 });
+  assertApprox(r30.range, r60.range, 1e-9, 'Ángulos complementarios 30° y 60° deben producir el mismo alcance R');
+  assertApprox(r60.maxHeight, 3 * r30.maxHeight, 1e-9, 'En 60° la altura máxima debe ser el triple que en 30°');
+  const cmp = compareShots(r30, r60);
+  assert(cmp.rangeText.includes('mismo alcance'), 'compareShots debe detectar empate en alcance para 30°/60°');
+  assert(cmp.deltaMaxHeight < 0, 'compareShots debe indicar mayor altura para 60° (B)');
+}
+
+// 11. Errores de rango y formatNumber con no finitos
+{
+  let threwG = false;
+  try {
+    solveShot({ v0: 20, angleDeg: 45, h0: 0, g: 0 });
+  } catch (err) {
+    threwG = err instanceof RangeError;
+  }
+  assert(threwG, 'solveShot debe lanzar RangeError si g <= 0');
+
+  let threwStep = false;
+  try {
+    const p: Params = { v0: 20, angleDeg: 45, h0: 0, g: 9.81 };
+    sampleTrajectory(p, solveShot(p), 0);
+  } catch (err) {
+    threwStep = err instanceof RangeError;
+  }
+  assert(threwStep, 'sampleTrajectory debe lanzar RangeError si step <= 0');
+
+  assert(formatNumber(Number.NaN) === '—', 'formatNumber(NaN) debe devolver "—"');
+  assert(formatNumber(Number.POSITIVE_INFINITY) === '—', 'formatNumber(Infinity) debe devolver "—"');
+}
+
 console.log(`OK physics (${passed} assertions)`);

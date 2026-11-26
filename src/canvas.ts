@@ -45,6 +45,42 @@ export function evaluateShotAt(
   };
 }
 
+export function mapPlotXToTime(
+  px: number,
+  bounds: { left: number; right: number; xMax: number },
+  shotA: ShotResult,
+  shotB?: ShotResult | null,
+): number {
+  const maxT = Math.max(shotA.flightTime, shotB ? shotB.flightTime : 0);
+  if (maxT <= 0) return 0;
+
+  const width = Math.max(1, bounds.right - bounds.left);
+  const frac = Math.max(0, Math.min(1, (px - bounds.left) / width));
+  const xAtPointer = frac * bounds.xMax;
+
+  const ref =
+    shotA.vx > 1e-9
+      ? shotA
+      : shotB && shotB.vx > 1e-9
+        ? shotB
+        : null;
+
+  if (!ref) {
+    return frac * maxT;
+  }
+
+  if (xAtPointer <= ref.range) {
+    return Math.max(0, Math.min(maxT, xAtPointer / ref.vx));
+  }
+
+  if (maxT > ref.flightTime && bounds.xMax > ref.range) {
+    const extraFrac = (xAtPointer - ref.range) / (bounds.xMax - ref.range);
+    return Math.min(maxT, ref.flightTime + extraFrac * (maxT - ref.flightTime));
+  }
+
+  return maxT;
+}
+
 function niceStep(range: number, targetTicks: number): number {
   if (!Number.isFinite(range) || range <= 0) {
     return 1;
@@ -162,15 +198,11 @@ export function createTrajectoryCanvas(
     if (!onScrubTime || !lastState || !lastState.a) return;
     const rect = canvas.getBoundingClientRect();
     const px = clientX - rect.left;
-    const { left, right } = plotBounds;
-    const width = Math.max(1, right - left);
-    const frac = Math.max(0, Math.min(1, (px - left) / width));
-    const maxT = Math.max(
-      lastState.a.result.flightTime,
-      lastState.compare && lastState.b ? lastState.b.result.flightTime : 0,
-    );
+    const shotA = lastState.a.result;
+    const shotB = lastState.compare && lastState.b ? lastState.b.result : null;
+    const maxT = Math.max(shotA.flightTime, shotB ? shotB.flightTime : 0);
     if (maxT <= 0) return;
-    onScrubTime(frac * maxT);
+    onScrubTime(mapPlotXToTime(px, plotBounds, shotA, shotB));
   }
 
   const handlePointerDown = (e: PointerEvent) => {

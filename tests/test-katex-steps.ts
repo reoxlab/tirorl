@@ -62,4 +62,17 @@ function assert(condition: boolean, message: string): void {
   );
 }
 
+// 4. Nota de tiro vertical (θ=90°) en buildFormulaSteps
+{
+  const p: Params = { v0: 15, angleDeg: 90, h0: 0, g: 9.81 };
+  const r = solveShot(p);
+  const steps = buildFormulaSteps(p, r);
+  const range = steps.find((s) => s.id === 'range')!;
+  assert(range.summaryValue === '0.00 m', `En tiro vertical R debe ser 0.00 m, obtenido ${range.summaryValue}`);
+  assert(
+    typeof range.note === 'string' && range.note.includes('90°') && range.note.includes('vx = 0'),
+    `Caso θ=90° debe incluir nota de tiro vertical; obtenido: ${range.note}`,
+  );
+}
+
 console.log(`OK katexSteps (${passed} assertions)`);

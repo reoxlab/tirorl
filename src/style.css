@@ -110,8 +110,12 @@ select {
 }
 
 :focus-visible {
-  outline: 2px solid var(--dorado);
+  outline: 2px solid var(--dorado-fuerte);
   outline-offset: 2px;
+}
+
+:where([data-theme='dark']) :focus-visible {
+  outline-color: var(--dorado);
 }
 
 /* Cabecera */
@@ -373,6 +377,12 @@ select {
   background: var(--panel);
   color: var(--tiro-b);
   border-color: var(--tiro-b);
+}
+
+.shot-params-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
 }
 
 /* Campos y deslizadores (modern-web-guidance slider) */
@@ -843,6 +853,10 @@ input[type='range'].rl-slider:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.kpi-sub-compare {
+  line-height: 1.35;
+}
+
 .kpi-compare {
   display: flex;
   flex-direction: column;
@@ -1143,6 +1157,20 @@ details[open] > summary .summary-main::before {
     position: static;
     border-bottom: 1px solid var(--borde);
     padding: 0.25rem 0;
+  }
+
+  .data-table.responsive-stack tbody th[data-label] {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: var(--mono);
+  }
+
+  .data-table.responsive-stack tbody th[data-label]::before {
+    content: attr(data-label);
+    font-family: var(--fuente);
+    font-weight: 700;
+    color: var(--texto-suave);
   }
 
   .data-table.responsive-stack td {
