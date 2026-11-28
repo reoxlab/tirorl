@@ -75,30 +75,30 @@ function mount(): void {
   const actions = document.createElement('div');
   actions.className = 'header-actions';
 
-  const themeLabel = document.createElement('label');
-  themeLabel.className = 'theme-control';
-  themeLabel.htmlFor = 'theme-select';
-  themeLabel.append(document.createTextNode('Tema'));
-
-  const themeSelect = document.createElement('select');
-  themeSelect.id = 'theme-select';
-  themeSelect.className = 'theme-select';
-  themeSelect.setAttribute('aria-label', 'Selector de tema');
-
-  const themeOptions: [string, string][] = [
-    ['system', 'Sistema'],
-    ['light', 'Claro'],
-    ['dark', 'Oscuro'],
-  ];
-  for (const [value, label] of themeOptions) {
-    const opt = document.createElement('option');
-    opt.value = value;
-    opt.textContent = label;
-    themeSelect.append(opt);
+  const themeToggle = document.createElement('button');
+  themeToggle.type = 'button';
+  themeToggle.id = 'theme-toggle';
+  themeToggle.className = 'theme-toggle';
+  themeToggle.setAttribute(
+    'aria-label',
+    'Tema del sistema (ahora claro). Fijar modo claro',
+  );
+  themeToggle.setAttribute(
+    'title',
+    'Tema del sistema (ahora claro). Fijar modo claro',
+  );
+  for (const [cls, glyph] of [
+    ['theme-icon-system', '\u25D0'],
+    ['theme-icon-light', '\u2600\uFE0E'],
+    ['theme-icon-dark', '\u263E'],
+  ] as const) {
+    const span = document.createElement('span');
+    span.className = `theme-icon ${cls}`;
+    span.setAttribute('aria-hidden', 'true');
+    span.textContent = glyph;
+    themeToggle.append(span);
   }
-
-  themeLabel.append(themeSelect);
-  actions.append(themeLabel);
+  actions.append(themeToggle);
 
   header.append(brandCol, actions);
 
@@ -111,7 +111,7 @@ function mount(): void {
 
   const themeCtrl = createThemeController({
     storageKey: 'tirorl-theme-v1',
-    select: themeSelect,
+    button: themeToggle,
     onThemeChange(theme) {
       currentTheme = theme;
       uiHandle?.redraw();

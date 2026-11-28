@@ -4,6 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        var d = document.documentElement;
+        d.classList.add("js");
+        var c = "system";
+        try {
+          var s = localStorage.getItem("tirorl-theme-v1");
+          if (s === "light" || s === "dark" || s === "system") c = s;
+        } catch (e) {}
+        var dark = false;
+        try {
+          dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        } catch (e) {}
+        var t = c === "dark" ? "dark" : c === "light" ? "light" : dark ? "dark" : "light";
+        d.setAttribute("data-theme", t);
+        d.setAttribute("data-theme-choice", c);
+      })();
+    </script>
     <title>Simulador de tiro parabólico online: trayectoria, alcance y altura máxima</title>
     <meta
       name="description"

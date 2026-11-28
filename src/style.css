@@ -196,24 +196,64 @@ select {
   flex-wrap: wrap;
 }
 
-.theme-control {
+.theme-toggle {
+  position: relative;
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--texto-suave);
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: var(--radio-sm);
+  border: 1px solid var(--borde-fuerte);
+  background: transparent;
+  color: var(--carbon);
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.theme-select {
-  background: var(--panel);
-  color: var(--texto);
-  border: 1px solid var(--borde-fuerte);
-  border-radius: var(--radio-sm);
-  padding: 0.42rem 0.65rem;
-  font-size: 0.84rem;
-  font-weight: 600;
-  cursor: pointer;
+.theme-toggle::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+
+.theme-toggle:hover {
+  background: var(--fondo-suave);
+  border-color: var(--vino);
+  color: var(--vino);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle {
+    transition: none;
+  }
+}
+
+.theme-icon {
+  display: none;
+  line-height: 1;
+}
+
+:root:not([data-theme-choice]) .theme-icon-system,
+[data-theme-choice='system'] .theme-icon-system {
+  display: inline;
+}
+
+[data-theme-choice='light'] .theme-icon-light {
+  display: inline;
+}
+
+[data-theme-choice='dark'] .theme-icon-dark {
+  display: inline;
+}
+
+html:not(.js) #theme-toggle {
+  display: none;
 }
 
 /* Layout principal: 2 columnas en escritorio (340 px + resto), apilado ≤ 1024 px */
