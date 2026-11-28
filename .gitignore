@@ -2,3 +2,4 @@ node_modules/
 dist/
 .tmp-test.mjs
 .DS_Store
+graphify-out/
